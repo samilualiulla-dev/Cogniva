@@ -65,4 +65,7 @@
   .chat__item { flex: none; max-width: 200px; }
   .chat__new { white-space: nowrap; }
   .chat__msg { max-width: 92%; }
-}
+}.chat__topic { display: grid; gap: 6px; font-size: var(--fs-sm); font-weight: 600; margin-bottom: 12px; }
+.chat__topic select { font-weight: 400; width: 100%; }
+.chat__topic small { font-weight: 400; }
+.chat__retry { padding: 0 0 4px; }

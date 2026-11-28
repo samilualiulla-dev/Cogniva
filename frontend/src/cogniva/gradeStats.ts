@@ -33,10 +33,9 @@ export interface SubjectGradeStats {
   count: number;
 }
 
-/** Итоги по одному предмету. Общий процент считается по оценочным работам (СОР, СОЧ, контрольные,
- * самостоятельные), "Другое" в него не входит. */
+/** Итоги по одному предмету. Общий процент — по всем работам (та же формула, что у графика динамики). */
 export function subjectGrades(grades: Grade[], subjectId: number): SubjectGradeStats {
-  const mine = grades.filter(g => g.subject_id === subjectId && g.kind !== "other");
+  const mine = grades.filter(g => g.subject_id === subjectId);
   return {
     overall: percentOf(mine),
     sor: percentOf(mine.filter(g => g.kind === "sor")),

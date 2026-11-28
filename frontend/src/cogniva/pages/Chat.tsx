@@ -1,4 +1,6 @@
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useData } from "../data";
 import { ApiError } from "../api";
 import { AiStatus, chatApi, ChatConversation, ChatMemory, ChatMessage } from "../chatApi";
 import "./chat.css";
@@ -12,7 +14,16 @@ const SUGGESTIONS = [
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
+const RETRY = ["Не понял, объясни проще", "Покажи пошагово на числовом примере", "Опиши, как это выглядит на графике"];
+const topicKey = (convId: number) => `cogniva.chat.topic.${convId}`;
+
 export default function Chat() {
+  const [params] = useSearchParams();
+  const { state } = useData();
+  const topics = state.status === "ready"
+    ? state.subjects.flatMap(s => s.topics.filter(t => t.subtopics.length).map(t => ({ id: t.id, label: `${s.name} · ${t.name}` })))
+    : [];
+  const [topicId, setTopicId] = useState<number | null>(Number(params.get("topic")) || null);
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [convs, setConvs] = useState<ChatConversation[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -34,6 +45,7 @@ export default function Chat() {
       const c = await chatApi.get(id);
       setActiveId(c.id);
       setMessages(c.messages);
+      try { setTopicId(Number(localStorage.getItem(topicKey(c.id))) || null); } catch { /* */ }
     } catch (e) {
       setError(errText(e, "Не удалось открыть разговор"));
     }
@@ -47,17 +59,18 @@ export default function Chat() {
       .then(async list => {
         if (!alive) return;
         setConvs(list);
-        if (list.length) await open(list[0].id);
+        if (list.length && !params.get("topic")) await open(list[0].id);   // пришли из темы — новый разговор по ней
       })
       .catch(e => { if (alive) setError(errText(e, "Не удалось загрузить разговоры")); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [open]);
+  }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, sending, proposals]);
 
   function newChat() {
     setActiveId(null);
+    setTopicId(null);
     setMessages([]);
     setProposals([]);
     setError(null);
@@ -79,7 +92,8 @@ export default function Chat() {
         setActiveId(id);
         setConvs(cs => [c, ...cs]);
       }
-      const r = await chatApi.send(id, t);
+      try { if (topicId) localStorage.setItem(topicKey(id), String(topicId)); } catch { /* */ }
+      const r = await chatApi.send(id, t, topicId);
       setMessages(m => [...m, { role: "assistant", content: r.reply, mode: r.mode }]);
       setConvs(cs => cs.map(c => (c.id === id ? { ...c, title: r.title } : c)));
       setProposals(r.proposals ?? []);
@@ -191,6 +205,13 @@ export default function Chat() {
 
       <div className="chat__layout">
         <aside className="chat__list" aria-label="Разговоры">
+          <label className="chat__topic">Тема разговора
+            <select className="cg-input" value={topicId ?? ""} onChange={e => setTopicId(Number(e.target.value) || null)}>
+              <option value="">Без темы (общие вопросы)</option>
+              {topics.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+            <small className="cg-muted">{topicId ? "ИИ видит ваше освоение и ошибки по этой теме." : "ИИ видит общие оценки и результаты тестов."}</small>
+          </label>
           <button type="button" className="chat__new" onClick={newChat} disabled={sending}>+ Новый разговор</button>
           <ul>
             {convs.map(c => (
@@ -226,6 +247,11 @@ export default function Chat() {
               </div>
             ))}
             {sending && <div className="chat__msg chat__msg--assistant chat__msg--typing">ИИ думает…</div>}
+            {!sending && messages.length > 0 && messages[messages.length - 1].role === "assistant" && (
+              <div className="chat__chips chat__retry">
+                {RETRY.map(r => <button key={r} type="button" className="chat__chip" onClick={() => void send(r)}>{r}</button>)}
+              </div>
+            )}
             <div ref={endRef} />
           </div>
 

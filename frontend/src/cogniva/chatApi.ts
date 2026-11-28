@@ -17,7 +17,8 @@ export const chatApi = {
   list: () => request<ChatConversation[]>("/api/chat/conversations"),
   create: () => request<ChatConversation>("/api/chat/conversations", post()),
   get: (id: number) => request<ChatConversationFull>(`/api/chat/conversations/${id}`),
-  send: (id: number, text: string) => request<SendResult>(`/api/chat/conversations/${id}/messages`, post({ text })),
+  send: (id: number, text: string, topicId?: number | null) =>
+    request<SendResult>(`/api/chat/conversations/${id}/messages`, post({ text, topic_id: topicId ?? null })),
   remove: (id: number) => request<void>(`/api/chat/conversations/${id}`, { method: "DELETE" }),
   memoryList: () => request<ChatMemory[]>("/api/chat/memory"),
   memoryAdd: (text: string) => request<ChatMemory>("/api/chat/memory", post({ text })),

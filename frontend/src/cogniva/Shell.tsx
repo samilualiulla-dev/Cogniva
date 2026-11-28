@@ -5,19 +5,19 @@ import { useAuth } from "./auth";
 import { Icon } from "./Icon";
 
 const NAV = [
-  { to: "/", label: "Главная", icon: "home", end: true },
-  { to: "/learn", label: "Учёба", icon: "learn", end: false },
-  { to: "/map", label: "Карта", icon: "learn", end: false },
-  { to: "/ai", label: "ИИ", icon: "chat", end: false },
-  { to: "/profile", label: "Профиль", icon: "user", end: false },
+  { to: "/", label: "Главная", short: "Главная", icon: "home", end: true },
+  { to: "/learn", label: "Предметы", short: "Предметы", icon: "book", end: false },
+  { to: "/map", label: "Карта знаний", short: "Карта", icon: "map", end: false },
+  { to: "/ai", label: "ИИ-репетитор", short: "ИИ", icon: "chat", end: false },
+  { to: "/profile", label: "Профиль", short: "Профиль", icon: "user", end: false },
 ] as const;
 
 const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
-function Links() {
+function Links({ compact = false }: { compact?: boolean }) {
   return <>{NAV.map(n => (
     <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-      <Icon name={n.icon} />{n.label}
+      <Icon name={n.icon} />{compact ? n.short : n.label}
     </NavLink>
   ))}</>;
 }
@@ -55,7 +55,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </header>
         <main className="app__main">{children}</main>
       </div>
-      <nav className="app__tabs" aria-label="Навигация"><Links /></nav>
+      <nav className="app__tabs" aria-label="Навигация"><Links compact /></nav>
     </div>
   );
 }

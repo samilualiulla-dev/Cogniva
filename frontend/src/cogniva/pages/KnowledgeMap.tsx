@@ -1,20 +1,28 @@
 import { useNavigate } from "react-router-dom";
-import { Card, EmptyState, LEVEL_LABELS, Button, levelColor, masteryLevel } from "../../design";
+import { Card, EmptyState, Button, levelColor, masteryLevel } from "../../design";
+import type { MasteryLevel } from "../../design/mastery";
+import { Icon } from "../Icon";
 import type { SubjectTree } from "../api";
 import { QUESTION_KEYS } from "../stats";
 import "./knowledgeMap.css";
+
+/** Статусы карты. «Освоено» — только при ≥85% и не менее 8 заданий (иначе «Хорошо»). */
+const LEVEL_LABELS: Record<MasteryLevel, string> = {
+  none: "Не оценено", beginning: "Нужно повторить", developing: "Развивается", good: "Хорошо", mastered: "Освоено",
+};
 
 /** Карта знаний: предмет → тема → подтема. Цвет и подпись берутся только из реального освоения (по тестам). */
 export default function KnowledgeMap({ subjects }: { subjects: SubjectTree[] }) {
   const nav = useNavigate();
   const withTopics = subjects.filter(s => s.topics.some(t => t.subtopics.length));
   if (!withTopics.length) {
-    return <Card><EmptyState icon="🗺️" title="Карта пока пуста" description="Добавьте предмет и темы в профиле — они появятся здесь."
+    return <Card><EmptyState icon={<Icon name="map" />} title="Карта пока пуста" description="Добавьте предмет и темы в профиле — они появятся здесь."
       action={<Button variant="secondary" size="sm" onClick={() => nav("/profile")}>Открыть профиль</Button>} /></Card>;
   }
   return (
     <div className="kmap">
-      <div className="section-title"><h2>Карта знаний</h2></div>
+      <header className="page-head"><h1>Карта знаний</h1>
+        <p className="cg-muted">Предмет → тема → подтема. Цвет показывает освоение по тестам Cogniva. «Освоено» ставится только при 85% и не менее 8 заданиях.</p></header>
       <div className="kmap__legend" aria-label="Легенда">
         {(["none", "beginning", "developing", "good", "mastered"] as const).map(l => (
           <span key={l}><i style={{ background: levelColor(l) }} />{LEVEL_LABELS[l]}</span>
@@ -33,7 +41,7 @@ export default function KnowledgeMap({ subjects }: { subjects: SubjectTree[] }) 
                   return (
                     <button key={st.id} className="kmap__node" style={{ borderColor: levelColor(lvl) }}
                       disabled={!ready} title={ready ? "Открыть тему" : "Диагностика для этой темы скоро"}
-                      onClick={() => nav(`/learn?topic=${t.id}&subtopic=${st.id}`)}>
+                      onClick={() => nav(`/topic/${t.id}`)}>
                       <i style={{ background: levelColor(lvl) }} />
                       <span className="kmap__name">{st.name}</span>
                       <span className="kmap__meta">{ready ? (pct === null ? LEVEL_LABELS.none : `${pct}% · ${LEVEL_LABELS[lvl]}`) : "скоро"}</span>

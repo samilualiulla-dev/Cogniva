@@ -34,10 +34,10 @@
   }
   .app__main { padding: var(--space-5) var(--space-4) 96px; }
   .app__tabs {
-    display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: var(--surface); border-top: 1px solid var(--border); padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   }
-  .app__tabs .nav-link { flex-direction: column; gap: 2px; font-size: var(--fs-xs); padding: 8px 4px; text-align: center; }
+  .app__tabs .nav-link { flex-direction: column; gap: 2px; font-size: var(--fs-xs); padding: 8px 2px; text-align: center; min-width: 0; }
 }
 
 /* ---------- Вход ---------- */

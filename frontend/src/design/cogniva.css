@@ -168,7 +168,8 @@ a { color: var(--accent); }
 
 /* ---------- EmptyState / Skeleton ---------- */
 .cg-empty { text-align: center; padding: var(--space-7) var(--space-5); color: var(--text-muted); }
-.cg-empty__icon { font-size: 2.4rem; margin-bottom: var(--space-3); }
+.cg-empty__icon { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); margin-bottom: var(--space-3); }
+.cg-empty__icon svg { width: 26px; height: 26px; }
 .cg-empty__title { color: var(--text); font-size: var(--fs-lg); font-weight: 700; margin-bottom: var(--space-2); }
 .cg-skeleton {
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%);
@@ -179,3 +180,15 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+/* ---------- Поля ввода, ошибки, иконки ---------- */
+.cg-input {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--r-md); padding: 10px 14px; min-height: 44px; transition: border-color var(--dur), box-shadow var(--dur);
+}
+.cg-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cg-icon { flex: none; vertical-align: -3px; }
+.cg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.t-error { color: var(--danger); background: var(--danger-soft); padding: 10px 14px; border-radius: var(--r-md); margin: 12px 0; }
+/* Сетки страниц не растягиваются шире экрана из-за широкого содержимого (графики, вкладки) */
+.pf2, .dash2, .dash2__main, .dash2__side, .subjects, .subject, .topic, .lesson, .lesson__main, .kmap, .result { grid-template-columns: minmax(0, 1fr); }
+.app__main > * { min-width: 0; }

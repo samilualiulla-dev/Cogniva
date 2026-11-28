@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { Button, Skeleton, ThemeProvider } from "../design";
 import { WelcomeScreen } from "../welcome/WelcomeScreen";
 import { buildSummary, firstName } from "../welcome/greeting";
@@ -9,9 +9,13 @@ import { Shell } from "./Shell";
 import Chat from "./pages/Chat";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
-import Learn from "./pages/Learn";
 import KnowledgeMap from "./pages/KnowledgeMap";
+import Subject from "./pages/Subject";
+import Subjects from "./pages/Subjects";
+import Topic from "./pages/Topic";
 import Profile from "./pages/Profile";
+import type { SubjectTree } from "./api";
+import type { Grade } from "./gradesApi";
 import "./app.css";
 
 const seenKey = (id: number) => `cogniva.welcomed.${id}`;
@@ -20,6 +24,14 @@ const markSeen = (id: number) => { try { localStorage.setItem(seenKey(id), "1");
 
 function Loader() {
   return <div className="center-screen"><div style={{ width: 320, display: "grid", gap: 12 }}><Skeleton height={28} width="70%" /><Skeleton height={16} /><Skeleton height={16} width="85%" /></div></div>;
+}
+
+/** Старые ссылки вида /learn?topic=5 ведут на новую страницу темы. */
+function LearnRoute({ subjects, grades }: { subjects: SubjectTree[]; grades: Grade[] }) {
+  const [params] = useSearchParams();
+  const topic = params.get("topic");
+  if (topic) return <Navigate to={`/topic/${topic}`} replace />;
+  return <Subjects subjects={subjects} grades={grades} />;
 }
 
 /** Решает, что показать вошедшему ученику: приветствие (если новый) или приложение. */
@@ -41,7 +53,9 @@ function Authed() {
       <Routes>
         <Route path="/" element={<Dashboard overview={state.overview} subjects={state.subjects} />} />
         <Route path="/profile" element={<Profile overview={state.overview} subjects={state.subjects} />} />
-        <Route path="/learn" element={<Learn />} />
+        <Route path="/learn" element={<LearnRoute subjects={state.subjects} grades={state.grades} />} />
+        <Route path="/subjects/:id" element={<Subject subjects={state.subjects} grades={state.grades} onGradesChanged={reload} />} />
+        <Route path="/topic/:id" element={<Topic />} />
         <Route path="/map" element={<KnowledgeMap subjects={state.subjects} />} />
         <Route path="/ai" element={<Chat />} />
         <Route path="*" element={<Navigate to="/" replace />} />

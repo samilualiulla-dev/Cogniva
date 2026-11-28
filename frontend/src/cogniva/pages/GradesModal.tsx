@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { useMemo, useState } from "react";
 import { Button, EmptyState } from "../../design";
 import { Modal, Tabs } from "../../design/components";
@@ -168,7 +169,7 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
       </div>
 
       {list.length === 0 ? (
-        <EmptyState icon="📝" title={`${KIND_LABEL[tab]}: оценок пока нет`}
+        <EmptyState icon={<Icon name="plus" />} title={`${KIND_LABEL[tab]}: оценок пока нет`}
                     description={REQUIRES_SUBTOPIC.includes(tab) ? "Добавьте подтему и набранные баллы." : "Добавьте набранные баллы и дату."} />
       ) : (
         <div className="pf-rows">

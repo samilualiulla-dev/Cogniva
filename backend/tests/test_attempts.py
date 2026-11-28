@@ -125,3 +125,27 @@ def test_unfinished_list(client, auth):
     client.post("/api/tests", json={"topic_id": tid}, headers=auth)
     lst = client.get("/api/tests/unfinished", headers=auth).json()
     assert len(lst) == 1 and lst[0]["topic_id"] == tid and lst[0]["answered"] == 0 and lst[0]["topic_name"]
+
+
+def test_history_and_recent(client, auth):
+    tid = client.get("/api/subjects", headers=auth).json()[0]["topics"][0]["id"]
+    st = client.post("/api/tests", json={"topic_id": tid}, headers=auth).json()
+    q = st["question"]
+    st2 = client.post(f"/api/tests/{st['test_id']}/answers", headers=auth,
+                      json={"question_id": q["id"], "answer": "0" if q["qtype"] == "choice" else "1"}).json()
+    assert len(st2["answers"]) == 1 and st2["answers"][0]["number"] == 1
+    client.post(f"/api/tests/{st['test_id']}/finish", headers=auth)
+    h = client.get(f"/api/tests/history?topic_id={tid}&kind=diagnostic", headers=auth).json()
+    assert len(h) == 1 and h[0]["correct"] + h[0]["incorrect"] == 1 and h[0]["subject_name"] and h[0]["subtopics"]
+    r = client.get("/api/learning/recent", headers=auth).json()
+    assert r["items"][0]["topic_id"] == tid and r["items"][0]["action"] == "Диагностика пройдена"
+    assert r["lessons_completed"] == 0
+
+
+def test_chat_with_topic(client, auth):
+    tid = client.get("/api/subjects", headers=auth).json()[0]["topics"][0]["id"]
+    cid = client.post("/api/chat/conversations", headers=auth).json()["id"]
+    r = client.post(f"/api/chat/conversations/{cid}/messages", headers=auth, json={"text": "не понял", "topic_id": tid})
+    assert r.status_code == 200
+    assert client.post(f"/api/chat/conversations/{cid}/messages", headers=auth,
+                       json={"text": "x", "topic_id": 99999}).status_code == 404

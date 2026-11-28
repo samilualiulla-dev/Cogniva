@@ -167,8 +167,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /* ---------- EmptyState / Skeleton ---------- */
-export function EmptyState({ icon = "📭", title, description, action }: {
-  icon?: string; title: ReactNode; description?: ReactNode; action?: ReactNode;
+const DEFAULT_EMPTY = (
+  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 12h-6l-2 3h-4l-2-3H2 M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z" />
+  </svg>
+);
+export function EmptyState({ icon = DEFAULT_EMPTY, title, description, action }: {
+  icon?: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode;
 }) {
   return (
     <div className="cg-empty">

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.academics.subjects import owned_topic
 from app.database.connection import get_db
-from app.database.models import DiagnosticTest, Student, StudentAnswer, TestQuestion, Topic
+from app.database.models import DiagnosticTest, Student, StudentAnswer, Subject, TestQuestion, Topic
 from app.deps import current_student
 from app.diagnostics.checker import check_answer
 from app.diagnostics.evaluator import FinishedError, NoAnswersError, finish_test
@@ -48,7 +48,21 @@ def _state(db: Session, test: DiagnosticTest) -> dict:
     qs = db.query(TestQuestion).filter_by(test_id=test.id).order_by(TestQuestion.order).all()
     done = {a.question_id for a in db.query(StudentAnswer).filter(StudentAnswer.question_id.in_([q.id for q in qs]))}
     open_q = next((q for q in qs if q.id not in done), None)
+    answers = {a.question_id: a for a in db.query(StudentAnswer).filter(StudentAnswer.question_id.in_([q.id for q in qs]))}
+    given = []
+    for q in qs:                      # ранее данные ответы (без верного ответа и без отметки «верно/неверно»)
+        a = answers.get(q.id)
+        if not a:
+            continue
+        shown = a.answer
+        opts = q.payload.get("options") or []
+        if q.qtype == "choice" and a.answer.isdigit() and int(a.answer) < len(opts):
+            shown = opts[int(a.answer)]
+        elif q.qtype == "numeric" and q.payload.get("unit"):
+            shown = f"{a.answer} {q.payload['unit']}"
+        given.append({"number": q.order + 1, "text": q.payload.get("text", ""), "answer": shown})
     state = {"test_id": test.id, "topic_id": test.topic_id, "kind": test.kind, "status": test.status,
+             "answers": given,
              "total": test.result["length"], "answered": len(done),
              "started_at": test.started_at.isoformat(),
              "last_activity": test.result.get("last_activity") or test.started_at.isoformat(),
@@ -81,31 +95,53 @@ def active_test(topic_id: int, kind: Literal["diagnostic", "post_lesson"] = "dia
 @router.get("/unfinished")
 def unfinished_tests(student: Student = Depends(current_student), db: Session = Depends(get_db)):
     """Все незавершённые попытки ученика (для блока «Продолжить» на главной). Новые сверху."""
-    rows = (db.query(DiagnosticTest, Topic)
+    rows = (db.query(DiagnosticTest, Topic, Subject)
             .join(Topic, Topic.id == DiagnosticTest.topic_id)
+            .join(Subject, Subject.id == Topic.subject_id)
             .filter(DiagnosticTest.student_id == student.id, DiagnosticTest.status == "in_progress")
             .order_by(DiagnosticTest.id.desc()).limit(10).all())
     out = []
-    for t, topic in rows:
+    for t, topic, subj in rows:
         st = _state(db, t)
         out.append({"test_id": t.id, "topic_id": topic.id, "topic_name": topic.name, "kind": t.kind,
+                    "subject_id": subj.id, "subject_name": subj.name,
                     "answered": st["answered"], "total": st["total"], "last_activity": st["last_activity"]})
     return out
 
 
 @router.get("/history")
-def history(topic_id: Optional[int] = None, student: Student = Depends(current_student),
-            db: Session = Depends(get_db)):
-    """Завершённые попытки (новые сверху). Отменённые и незавершённые в историю не попадают."""
-    q = db.query(DiagnosticTest).filter_by(student_id=student.id, status="finished")
+def history(topic_id: Optional[int] = None, subject_id: Optional[int] = None,
+            kind: Optional[Literal["diagnostic", "post_lesson"]] = None,
+            student: Student = Depends(current_student), db: Session = Depends(get_db)):
+    """Завершённые попытки (новые сверху) с итогами. Отменённые и незавершённые в историю не попадают."""
+    q = (db.query(DiagnosticTest, Topic, Subject)
+         .join(Topic, Topic.id == DiagnosticTest.topic_id)
+         .join(Subject, Subject.id == Topic.subject_id)
+         .filter(DiagnosticTest.student_id == student.id, DiagnosticTest.status == "finished"))
     if topic_id is not None:
-        q = q.filter_by(topic_id=topic_id)
-    return [{"test_id": t.id, "topic_id": t.topic_id, "kind": t.kind,
-             "finished_at": t.finished_at.isoformat() if t.finished_at else None,
-             "score": t.result.get("score"), "answered": t.result.get("answered"),
-             "total": t.result.get("length"), "incomplete": t.result.get("incomplete", False),
-             "weak_subtopics": t.result.get("weak_subtopics", [])}
-            for t in q.order_by(DiagnosticTest.id.desc()).limit(50)]
+        q = q.filter(DiagnosticTest.topic_id == topic_id)
+    if subject_id is not None:
+        q = q.filter(Subject.id == subject_id)
+    if kind is not None:
+        q = q.filter(DiagnosticTest.kind == kind)
+    out = []
+    for t, topic, subj in q.order_by(DiagnosticTest.id.desc()).limit(50):
+        r = t.result or {}
+        subs = r.get("subtopics", [])
+        correct = sum(x.get("correct", 0) for x in subs)
+        out.append({"test_id": t.id, "topic_id": t.topic_id, "topic_name": topic.name,
+                    "subject_id": subj.id, "subject_name": subj.name, "kind": t.kind,
+                    "finished_at": t.finished_at.isoformat() if t.finished_at else None,
+                    "score": r.get("score"), "answered": r.get("answered"), "total": r.get("length"),
+                    "correct": correct, "incorrect": (r.get("answered") or 0) - correct,
+                    "incomplete": r.get("incomplete", False),
+                    "weak_subtopics": r.get("weak_subtopics", []),
+                    "subtopics": [{"key": x["key"], "name": x["name"], "correct": x["correct"], "total": x["total"],
+                                   "accuracy": x["accuracy"], "mastery_after": x["mastery_after"],
+                                   "misconceptions": [m.get("label", "") for m in x.get("misconceptions", [])]}
+                                  for x in subs],
+                    "recommendation": r.get("recommendation", "")})
+    return out
 
 
 @router.post("", status_code=201)

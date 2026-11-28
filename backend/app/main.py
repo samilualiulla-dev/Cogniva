@@ -19,6 +19,7 @@ from app.scenes import routes as scenes_routes
 from app.ai.text_ai import configure_ai
 from app.seed import seed_demo
 from app.learning.flow import router as flow_router
+from app.learning.recent import router as recent_router
 
 # backend/app/main.py -> корень репозитория -> frontend/dist
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -46,6 +47,7 @@ for r in (student_routes.router, subjects.router, grades.router, dynamics.router
           diagnostics_routes.router, ai_routes.router, chat_routes.router, scenes_routes.router):
     app.include_router(r)
 app.include_router(flow_router)
+app.include_router(recent_router)
 
 configure_ai()
 

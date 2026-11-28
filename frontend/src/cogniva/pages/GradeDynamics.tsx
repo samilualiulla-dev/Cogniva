@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Badge, Button, Card, EmptyState } from "../../design";
@@ -43,10 +44,11 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   );
 }
 
-export default function GradeDynamics({ subjects, grades, onAdd }: {
+export default function GradeDynamics({ subjects, grades, onAdd, fixedSubjectId, title = "Динамика успеваемости" }: {
   subjects: SubjectTree[]; grades: Grade[]; onAdd: (subjectId: number) => void;
+  fixedSubjectId?: number; title?: string;   // fixedSubjectId: только этот предмет (страница предмета)
 }) {
-  const [subjectId, setSubjectId] = useState<number | null>(null);
+  const [subjectId, setSubjectId] = useState<number | null>(fixedSubjectId ?? null);
   const [period, setPeriod] = useState<Period>("all");
   const [kinds, setKinds] = useState<GradeKind[]>([]);
   const [compare, setCompare] = useState(false);
@@ -96,7 +98,7 @@ export default function GradeDynamics({ subjects, grades, onAdd }: {
   }, [cmp]);
 
   if (subjects.length === 0) {
-    return <Card><EmptyState icon="↗" title="Нет предметов" description="Выйдите и войдите снова, предметы создадутся автоматически." /></Card>;
+    return <Card><EmptyState icon={<Icon name="chart" />} title="Нет предметов" description="Выйдите и войдите снова, предметы создадутся автоматически." /></Card>;
   }
 
   const empty = !compare && dyn !== null && dyn.count === 0;
@@ -105,11 +107,13 @@ export default function GradeDynamics({ subjects, grades, onAdd }: {
   const shownHistory = showAll ? history : history.slice(0, HISTORY_LIMIT);
 
   return (
-    <Card title="Динамика успеваемости"
-          action={<Button size="sm" variant={compare ? "primary" : "secondary"} onClick={() => setCompare(c => !c)}>
+    <Card title={title}
+          action={fixedSubjectId !== undefined
+            ? <Button size="sm" onClick={() => onAdd(fixedSubjectId)}><Icon name="plus" size={14} /> Добавить оценку</Button>
+            : <Button size="sm" variant={compare ? "primary" : "secondary"} onClick={() => setCompare(c => !c)}>
             {compare ? "Один предмет" : "Сравнить предметы"}</Button>}>
       <div className="pf-dyn-controls">
-        {!compare && (
+        {!compare && fixedSubjectId === undefined && (
           <label className="pf-field pf-dyn-subject">Предмет
             <select value={current ?? ""} onChange={e => changeSubject(Number(e.target.value))}>
               {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -190,7 +194,7 @@ export default function GradeDynamics({ subjects, grades, onAdd }: {
       )}
 
       {!error && empty && (
-        <EmptyState icon="↗" title="Пока недостаточно оценок для отображения динамики"
+        <EmptyState icon={<Icon name="chart" />} title="Пока недостаточно оценок для отображения динамики"
                     description={filtered
                       ? "За выбранный период и тип работ оценок нет. Выберите другой период или добавьте оценку."
                       : "Добавьте первую оценку, и здесь появится график."}
@@ -199,7 +203,7 @@ export default function GradeDynamics({ subjects, grades, onAdd }: {
 
       {!error && compare && cmp && (
         compared.list.length === 0 ? (
-          <EmptyState icon="↗" title="Нет оценок для сравнения" description="За выбранный период оценок по предметам нет." />
+          <EmptyState icon={<Icon name="chart" />} title="Нет оценок для сравнения" description="За выбранный период оценок по предметам нет." />
         ) : (
           <>
             <div className="pf-chart" role="img" aria-label="Сравнение предметов по оценкам в процентах">

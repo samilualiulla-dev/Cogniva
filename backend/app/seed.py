@@ -16,6 +16,15 @@ KINEMATICS = [  # (ключ, название, описание, mastery, зад
 ]
 
 
+def _kind(title: str) -> str:
+    """Тип работы по названию демо-оценки."""
+    if title.startswith("Контрольная"):
+        return "control"
+    if title.startswith("Самостоятельная"):
+        return "selfwork"
+    return "other"
+
+
 def seed_demo(db) -> Student:
     existing = db.query(Student).filter_by(username="alex").first()
     if existing:
@@ -38,9 +47,11 @@ def seed_demo(db) -> Student:
     for score, title, days, sub in [(7, "Контрольная: движение", 40, None), (9, "Самостоятельная: векторы", 21, "vectors"),
                                     (8, "Тест: скорость и ускорение", 7, "acceleration")]:
         db.add(GradeRecord(student_id=alex.id, subject_id=physics.id, score=score, max_score=10, title=title,
+                           kind=_kind(title),
                            date=today - timedelta(days=days), subtopic_id=subs[sub].id if sub else None))
     for score, title, days in [(9, "Тест: уравнения", 30), (8, "Контрольная: функции", 10)]:
         db.add(GradeRecord(student_id=alex.id, subject_id=math.id, score=score, max_score=10, title=title,
+                           kind=_kind(title),
                            date=today - timedelta(days=days)))
     db.commit()
     return alex

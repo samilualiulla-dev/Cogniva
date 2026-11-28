@@ -44,6 +44,7 @@ SYSTEM = """Ты — ИИ-репетитор платформы Cogniva для �
 class MessageIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=1000)
+    topic_id: int | None = None      # тема, о которой идёт разговор (необязательно)
 
 
 class MemoryIn(BaseModel):
@@ -141,6 +142,27 @@ def _student_facts(db: Session, student: Student) -> tuple[str, list[str]]:
     return "\n".join(lines), weak
 
 
+def _topic_facts(db: Session, student: Student, topic_id: int) -> str:
+    """Контекст выбранной темы: освоение подтем, ошибки последней диагностики. Только реальные данные."""
+    from app.academics.subjects import owned_topic
+    from app.ai.context import NoSubtopicsError, build_context
+    topic = owned_topic(db, student, topic_id)
+    subj = db.get(Subject, topic.subject_id)
+    lines = [f"Ученик сейчас спрашивает о теме: {subj.name} / {topic.name}."]
+    try:
+        ctx = build_context(db, student, topic)
+    except NoSubtopicsError:
+        return lines[0]
+    for s in ctx["subtopics"]:
+        m = "не проверялось" if s["mastery"] is None else f"освоение {round(s['mastery'] * 100)}%"
+        diff = f"; трудности: {', '.join(s['difficulties'][:3])}" if s["difficulties"] else ""
+        lines.append(f"- {s['name']}: {m}{diff}")
+    if ctx["last_test"]:
+        lines.append(f"Последняя диагностика по теме: {round((ctx['last_test']['score'] or 0) * 100)}% верных.")
+    lines.append("Если ученик пишет, что не понял, объясни иначе: другой пример, пошаговое решение или описание графика.")
+    return "\n".join(lines)
+
+
 def _split_proposals(text: str, known: set[str]) -> tuple[str, list[str]]:
     """Достаёт из ответа ИИ предложения «запомнить» и убирает служебные строки из текста."""
     found: list[str] = []
@@ -234,6 +256,8 @@ def send_message(conv_id: int, data: MessageIn, student: Student = Depends(curre
         raise HTTPException(409, "Слишком длинный разговор, начните новый")
 
     facts, weak = _student_facts(db, student)
+    if data.topic_id is not None:
+        facts += "\n" + _topic_facts(db, student, data.topic_id)
     memories = _memories(db, student)
     memory_text = "\n".join(f"- {m.text}" for m in memories) or "- пока ничего"
     proposals: list[str] = []

@@ -1,0 +1,53 @@
+.page-head h1 { margin: 0 0 4px; font-size: var(--fs-2xl); }
+.page-head p { margin: 0; }
+.subjects, .subject { display: grid; gap: var(--space-5); }
+.subjects__tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.subjects__tools .cg-input { flex: 1 1 240px; max-width: 360px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 4px; gap: 2px; }
+.seg button { font: inherit; font-size: var(--fs-sm); border: 0; background: transparent; color: var(--text-muted); padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); font-weight: 600; }
+.subjects__grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.subj-tile { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); text-decoration: none; transition: border-color var(--dur), transform var(--dur); }
+.subj-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+.subj-tile__top { display: flex; gap: 12px; align-items: center; }
+.subj-tile__top > div { display: grid; gap: 2px; min-width: 0; }
+.subj-tile__top small { color: var(--text-muted); }
+.subj-tile__mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; }
+.subj-tile__mark[style*="surface-2"] { color: var(--text-muted); }
+.subj-tile__metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.subj-tile__metrics div { display: grid; gap: 2px; }
+.subj-tile__metrics span { font-size: var(--fs-xs); color: var(--text-faint); text-transform: uppercase; letter-spacing: .04em; }
+.subj-tile__metrics b { font-size: var(--fs-md); }
+.mini-bar { height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.mini-bar span { display: block; height: 100%; background: var(--accent); }
+
+.subject__head h1 { margin: 0 0 4px; font-size: var(--fs-2xl); }
+.subject__head p { margin: 0; max-width: 70ch; }
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+.strip > div { padding: 16px 18px; display: grid; gap: 2px; }
+.strip > div + div { border-left: 1px solid var(--border); }
+.strip span { font-size: var(--fs-sm); color: var(--text-muted); }
+.strip b { font-size: 1.4rem; }
+.strip small { color: var(--text-faint); font-size: var(--fs-xs); }
+.reco-line { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 14px; background: var(--accent-soft); }
+.reco-line > svg { color: var(--accent); }
+.reco-line > span { flex: 1; }
+.topic-list { display: grid; gap: 12px; }
+.topic-block { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+.topic-block__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.topic-block__head h3 { margin: 0 0 2px; }
+.topic-block__subs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.topic-block__subs li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.topic-block__subs li > span:first-of-type { flex: 1; }
+.topic-block__subs i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.hist__table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.hist__table th, .hist__table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.hist__table th { color: var(--text-faint); font-weight: 600; background: var(--surface-2); }
+.hist__table a { color: var(--accent); }
+@media (max-width: 720px) {
+  .strip { grid-template-columns: 1fr; }
+  .strip > div + div { border-left: 0; border-top: 1px solid var(--border); }
+  .reco-line { flex-wrap: wrap; }
+  .hist__table th:nth-child(3), .hist__table td:nth-child(3) { display: none; }
+}

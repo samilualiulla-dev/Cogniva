@@ -20,11 +20,11 @@ describe("gradeStats", () => {
     ];
     expect(subjectGrades(list, 1)).toEqual({ overall: 68, sor: 72, soch: 60, count: 3 });
   });
-  it("контрольные и самостоятельные входят в общий процент, 'Другое' нет", () => {
+  it("все типы работ входят в общий процент (как на графике динамики)", () => {
     const list = [
       g({ id: 1, kind: "control", score: 8, max_score: 10 }), g({ id: 2, kind: "selfwork", score: 6, max_score: 10 }),
       g({ id: 3, kind: "other", score: 1, max_score: 10 }),
     ];
-    expect(subjectGrades(list, 1)).toEqual({ overall: 70, sor: null, soch: null, count: 2 });
+    expect(subjectGrades(list, 1)).toEqual({ overall: 50, sor: null, soch: null, count: 3 });
   });
 });
