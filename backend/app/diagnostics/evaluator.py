@@ -1,4 +1,4 @@
-"""Завершение теста: подсчёт, определение ошибок, обновление профиля ученика."""
+А"""Завершение теста: подсчёт, определение ошибок, обновление профиля ученика."""
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -9,7 +9,12 @@ from app.diagnostics.misconceptions import label
 from app.learning.knowledge_model import update_mastery
 
 WEAK_BELOW = 0.6
+SKIP_ABOVE = 0.85
 
+
+def skip_suggested(score: float, weak_keys: list, incomplete: bool) -> bool:
+    """Результат настолько высокий, что урок можно мягко предложить пропустить."""
+    return not incomplete and not weak_keys and score >= SKIP_ABOVE
 
 class FinishedError(Exception):
     """Тест уже завершён."""
@@ -70,11 +75,13 @@ def finish_test(db: Session, student: Student, test: DiagnosticTest) -> dict:
                           "misconceptions": mis})
     subtopics.sort(key=lambda s: s["mastery_after"])
     weak = [s for s in subtopics if s["accuracy"] < WEAK_BELOW or s["mastery_after"] < WEAK_BELOW]
-    correct_total = sum(s["correct"] for s in subtopics)
-    result = {"length": test.result["length"], "answered": len(answered),
-              "incomplete": len(answered) < test.result["length"],
-              "score": round(correct_total / len(answered), 3), "subtopics": subtopics,
-              "weak_subtopics": [w["key"] for w in weak], "recommendation": _recommendation(weak)}
+        correct_total = sum(s["correct"] for s in subtopics)
+    score = round(correct_total / len(answered), 3)
+    incomplete = len(answered) < test.result["length"]
+    result = {"length": test.result["length"], "answered": len(answered), "incomplete": incomplete,
+              "score": score, "subtopics": subtopics,
+              "weak_subtopics": [w["key"] for w in weak], "recommendation": _recommendation(weak),
+              "skip_suggested": skip_suggested(score, [w["key"] for w in weak], incomplete)}
     test.result = result
     test.status = "finished"
     test.finished_at = datetime.utcnow()

@@ -17,6 +17,7 @@ from app.ai import chat as chat_routes
 from app.scenes import routes as scenes_routes
 from app.ai.text_ai import configure_ai
 from app.seed import seed_demo
+from app.learning.flow import router as flow_router
 
 # backend/app/main.py -> корень репозитория -> frontend/dist
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -41,7 +42,7 @@ app.add_middleware(
 )
 for r in (student_routes.router, subjects.router, grades.router, progress.router,
           diagnostics_routes.router, ai_routes.router, chat_routes.router, scenes_routes.router):
-    app.include_router(r)
+    app.include_router(flow_router)
 
 configure_ai()
 
