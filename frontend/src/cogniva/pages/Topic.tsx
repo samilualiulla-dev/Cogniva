@@ -8,6 +8,8 @@ import { learningApi, relTime, serverDate } from "../learningApi";
 import type { Attempt, HistoryItem, TestKind } from "../learningApi";
 import type { LessonData } from "../../scene-lab/types";
 import LessonView from "./LessonView";
+import AiTestModal from "../AiTestModal";
+import { hasQuestions } from "../stats";
 import ResultsView from "../../scene-lab/ResultsView";
 import "./topic.css";
 
@@ -233,7 +235,8 @@ export default function Topic() {
   const subjects = state.status === "ready" ? state.subjects : [];
   const subject = subjects.find(s => s.topics.some(t => t.id === topicId));
   const topic = subject?.topics.find(t => t.id === topicId);
-  const keyed = useMemo(() => topic?.subtopics.filter(s => s.key && !s.key.startsWith("custom_")) ?? [], [topic]);
+  const keyed = useMemo(() => topic?.subtopics.filter(hasQuestions) ?? [], [topic]);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const [phase, setPhase] = useState<Phase>("loading");
   const [last, setLast] = useState<HistoryItem | null>(null);
@@ -268,7 +271,7 @@ export default function Topic() {
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topicId, !!topic]);
+  }, [topicId, !!topic, params.get("start")]);
 
   if (state.status !== "ready") return <Skeleton height={200} />;
   if (!subject || !topic) {
@@ -320,12 +323,19 @@ export default function Topic() {
                   <small>{hasActive ? "Есть незавершённая попытка" : "8 вопросов · около 10 минут"}</small></span>
               </button>
             ) : (
-              <div className="action-tile is-disabled"><Icon name="target" size={22} />
-                <span><b>Диагностика скоро</b><small>Для этой темы ещё нет вопросов</small></span></div>
+              <button className="action-tile action-tile--main" onClick={() => setAiOpen(true)}>
+                <Icon name="spark" size={22} />
+                <span><b>Составить диагностику с ИИ</b><small>Для этой темы ещё нет вопросов — ИИ подготовит их</small></span>
+              </button>
             )}
             <button className="action-tile" onClick={startLesson} disabled={busy || keyed.length === 0}>
               <Icon name="book" size={22} /><span><b>Начать урок</b><small>Объяснение, формулы, 3D-модель</small></span>
             </button>
+            {keyed.length > 0 && (
+              <button className="action-tile" onClick={() => setAiOpen(true)}>
+                <Icon name="spark" size={22} /><span><b>Новые вопросы от ИИ</b><small>Добавить в диагностику задачи по пожеланию</small></span>
+              </button>
+            )}
             <Link className="action-tile" to={`/ai?topic=${topic.id}`}>
               <Icon name="chat" size={22} /><span><b>Спросить ИИ-репетитора</b><small>С учётом ваших результатов</small></span>
             </Link>
@@ -382,6 +392,7 @@ export default function Topic() {
         </div>
       )}
       {busy && phase === "overview" && <p className="cg-muted">Готовим урок…</p>}
+      {aiOpen && <AiTestModal subjects={subjects} topicId={topic.id} topicName={topic.name} onClose={() => setAiOpen(false)} />}
     </div>
   );
 }

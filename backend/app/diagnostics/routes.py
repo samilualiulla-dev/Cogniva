@@ -12,6 +12,7 @@ from app.database.models import DiagnosticTest, Student, StudentAnswer, Subject,
 from app.deps import current_student
 from app.diagnostics.checker import check_answer
 from app.diagnostics.evaluator import FinishedError, NoAnswersError, finish_test
+from app.diagnostics.ai_questions import PREFIX as AI_PREFIX, get_generated
 from app.diagnostics.question_bank import get_question
 from app.diagnostics.test_generator import NoQuestionsError, add_next_question, create_test
 from app.diagnostics.text_evaluator import evaluate_text
@@ -185,7 +186,7 @@ def submit_answer(test_id: int, data: AnswerIn, student: Student = Depends(curre
         raise HTTPException(404, "Вопрос не найден")
     if db.query(StudentAnswer).filter_by(question_id=tq.id).first():
         raise HTTPException(409, "На этот вопрос уже отвечено")
-    q = get_question(tq.bank_id)
+    q = get_generated(db, tq.bank_id) if tq.bank_id.startswith(AI_PREFIX) else get_question(tq.bank_id)
     if q.qtype == "text":
         ev = evaluate_text(q, data.answer)
         row = StudentAnswer(question_id=tq.id, answer=data.answer, is_correct=ev["score"] >= 0.99,

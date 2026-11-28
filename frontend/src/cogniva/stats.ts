@@ -5,17 +5,19 @@ import type { SubjectTree } from "./api";
 
 /** Ключи подтем, для которых в банке вопросов бэкенда есть диагностика (зеркало diagnostics/question_bank.py). */
 export const QUESTION_KEYS = new Set(["vectors", "velocity", "acceleration", "motion_graphs", "projectile_motion"]);
+/** Есть ли вопросы для диагностики: банк кинематики или тест, составленный ИИ. */
+export const hasQuestions = (st: { key: string; has_questions?: boolean }) => st.has_questions ?? QUESTION_KEYS.has(st.key);
 export const ATTENTION_BELOW = 0.6;   // как на бэкенде (academics/progress.py)
 
 export interface Row {
-  id: number; name: string; key: string; description: string;
+  id: number; name: string; key: string; description: string; has_questions?: boolean;
   topicId: number; topicName: string; subjectId: number; subjectName: string;
   mastery: number | null; assessed: boolean; tasksDone: number; difficulties: string[]; lastAssessed: string | null;
 }
 
 export function flattenSubjects(subjects: SubjectTree[]): Row[] {
   return subjects.flatMap(s => s.topics.flatMap(t => t.subtopics.map(st => ({
-    id: st.id, name: st.name, key: st.key, description: st.description,
+    id: st.id, name: st.name, key: st.key, description: st.description, has_questions: st.has_questions,
     topicId: t.id, topicName: t.name, subjectId: s.id, subjectName: s.name,
     mastery: st.progress.mastery, assessed: st.progress.assessed, tasksDone: st.progress.tasks_done,
     difficulties: st.progress.difficulties, lastAssessed: st.progress.last_assessed,
@@ -50,7 +52,7 @@ export function pickRecommendation(rows: Row[]): Recommendation | null {
     const mis = weak.difficulties.length ? ` Замечено: ${weak.difficulties[0]}.` : "";
     return { kind: "review", row: weak, text: `Освоение подтемы «${weak.name}» — ${pct}%.${mis}` };
   }
-  const fresh = rows.find(r => !r.assessed && QUESTION_KEYS.has(r.key));
+  const fresh = rows.find(r => !r.assessed && hasQuestions(r));
   if (fresh) return { kind: "start", row: fresh, text: `Подтема «${fresh.name}» ещё не проверялась. Короткая диагностика покажет, что вы уже знаете.` };
   return null;
 }

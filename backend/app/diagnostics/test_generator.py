@@ -4,6 +4,7 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 
 from app.database.models import (DiagnosticTest, Student, StudentAnswer, SubtopicProgress, TestQuestion, Topic)
+from app.diagnostics.ai_questions import pool_for
 from app.diagnostics.question_bank import BANK, Question
 
 LENGTH = {"diagnostic": 8, "post_lesson": 5}
@@ -13,13 +14,15 @@ class NoQuestionsError(Exception):
     """Для выбранной темы нет вопросов в банке."""
 
 
-def _topic_pool(topic: Topic) -> list[Question]:
+def _topic_pool(db: Session, student: Student, topic: Topic) -> list[Question]:
+    """Вопросы банка по подтемам темы + вопросы, которые ИИ составил для этого ученика."""
     keys = {st.key for st in topic.subtopics if st.key}
-    return [q for q in BANK if q.subtopic_key in keys]
+    return [q for q in BANK if q.subtopic_key in keys] + \
+        [q for q in pool_for(db, student.id, topic.id) if q.subtopic_key in keys]
 
 
 def create_test(db: Session, student: Student, topic: Topic, kind: str) -> DiagnosticTest:
-    pool = _topic_pool(topic)
+    pool = _topic_pool(db, student, topic)
     if not pool:
         raise NoQuestionsError
     used = {row[0] for row in db.query(TestQuestion.bank_id)            # вопросы, на которые ученик уже отвечал
@@ -63,9 +66,10 @@ def add_next_question(db: Session, student: Student, test: DiagnosticTest, topic
     for st in topic.subtopics:
         p = db.query(SubtopicProgress).filter_by(student_id=student.id, subtopic_id=st.id).first()
         mastery[st.key] = p.mastery if p and p.tasks_done > 0 else 0.5
+    mastery = defaultdict(lambda: 0.5, mastery)
 
     asked_ids = {tq.bank_id for tq in asked}
-    candidates = [q for q in _topic_pool(topic) if q.id not in asked_ids]
+    candidates = [q for q in _topic_pool(db, student, topic) if q.id not in asked_ids]
     avoid = set(test.result.get("avoid", []))
     candidates = [q for q in candidates if q.id not in avoid] or candidates
     if not candidates:

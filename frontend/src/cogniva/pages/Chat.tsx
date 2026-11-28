@@ -1,6 +1,7 @@
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useData } from "../data";
+import AiTestModal from "../AiTestModal";
 import { ApiError } from "../api";
 import { AiStatus, chatApi, ChatConversation, ChatMemory, ChatMessage } from "../chatApi";
 import "./chat.css";
@@ -24,6 +25,10 @@ export default function Chat() {
     ? state.subjects.flatMap(s => s.topics.filter(t => t.subtopics.length).map(t => ({ id: t.id, label: `${s.name} · ${t.name}` })))
     : [];
   const [topicId, setTopicId] = useState<number | null>(Number(params.get("topic")) || null);
+  const [aiTest, setAiTest] = useState<{ topicName: string } | null>(null);
+  const subjectsList = state.status === "ready" ? state.subjects : [];
+  const chatTopic = subjectsList.flatMap(x => x.topics).find(t => t.id === topicId);
+  const TEST_RE = /(тест|диагностик|проверь меня|контрольн|задани[ея] для меня)/i;
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [convs, setConvs] = useState<ChatConversation[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -213,6 +218,7 @@ export default function Chat() {
             <small className="cg-muted">{topicId ? "ИИ видит ваше освоение и ошибки по этой теме." : "ИИ видит общие оценки и результаты тестов."}</small>
           </label>
           <button type="button" className="chat__new" onClick={newChat} disabled={sending}>+ Новый разговор</button>
+          <button type="button" className="chat__new chat__new--ai" onClick={() => setAiTest({ topicName: "" })} disabled={sending}>Составить тест с ИИ</button>
           <ul>
             {convs.map(c => (
               <li key={c.id} className={`chat__item${c.id === activeId ? " is-active" : ""}`}>
@@ -248,8 +254,11 @@ export default function Chat() {
             ))}
             {sending && <div className="chat__msg chat__msg--assistant chat__msg--typing">ИИ думает…</div>}
             {!sending && messages.length > 0 && messages[messages.length - 1].role === "assistant" && (
-              <div className="chat__chips chat__retry">
-                {RETRY.map(r => <button key={r} type="button" className="chat__chip" onClick={() => void send(r)}>{r}</button>)}
+              <div className="chat__retry">
+                {[...messages].reverse().find(m => m.role === "user" && TEST_RE.test(m.content)) && (
+                  <button type="button" className="chat__pill chat__pill--main" onClick={() => setAiTest({ topicName: "" })}>Составить тест</button>
+                )}
+                {RETRY.map(r => <button key={r} type="button" className="chat__pill" onClick={() => void send(r)}>{r}</button>)}
               </div>
             )}
             <div ref={endRef} />
@@ -274,6 +283,9 @@ export default function Chat() {
           </div>
         </section>
       </div>
+      {aiTest && (chatTopic
+        ? <AiTestModal subjects={subjectsList} topicId={chatTopic.id} topicName={chatTopic.name} onClose={() => setAiTest(null)} />
+        : <AiTestModal subjects={subjectsList} onClose={() => setAiTest(null)} />)}
     </div>
   );
 }

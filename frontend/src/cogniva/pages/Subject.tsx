@@ -8,10 +8,12 @@ import { subjectGrades } from "../gradeStats";
 import { Icon } from "../Icon";
 import { learningApi, relTime } from "../learningApi";
 import type { HistoryItem } from "../learningApi";
-import { QUESTION_KEYS, plural } from "../stats";
+import { hasQuestions, plural } from "../stats";
 import { masterySummary, subjectDescription } from "../subjectStats";
 import GradeDynamics from "./GradeDynamics";
 import GradesModal from "./GradesModal";
+import AiTestModal from "../AiTestModal";
+import { Button as Btn } from "../../design";
 import "./subjects.css";
 
 const TABS = [{ id: "topics", label: "Темы" }, { id: "grades", label: "Оценки" }, { id: "tests", label: "Диагностики" }];
@@ -28,6 +30,7 @@ export default function Subject({ subjects, grades, onGradesChanged }: {
   const subject = subjects.find(s => s.id === Number(id));
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [modal, setModal] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
     if (!subject) return;
@@ -43,7 +46,7 @@ export default function Subject({ subjects, grades, onGradesChanged }: {
   const subs = subject.topics.flatMap(t => t.subtopics.map(s => ({ ...s, topicId: t.id })));
   const weakest = subs.filter(s => s.progress.assessed && s.progress.mastery !== null && s.progress.mastery < 0.6)
     .sort((a, b) => (a.progress.mastery ?? 0) - (b.progress.mastery ?? 0))[0];
-  const untested = subs.find(s => !s.progress.assessed && QUESTION_KEYS.has(s.key));
+  const untested = subs.find(s => !s.progress.assessed && hasQuestions(s));
 
   return (
     <div className="subject">
@@ -53,6 +56,7 @@ export default function Subject({ subjects, grades, onGradesChanged }: {
           <h1>{subject.name}</h1>
           <p className="cg-muted">{subjectDescription(subject.name)}</p>
         </div>
+        <Btn variant="secondary" onClick={() => setAiOpen(true)}><Icon name="spark" size={16} /> Новая тема с ИИ-тестом</Btn>
       </header>
 
       <div className="strip">
@@ -79,7 +83,7 @@ export default function Subject({ subjects, grades, onGradesChanged }: {
           {subject.topics.map(t => {
             const assessed = t.subtopics.filter(s => s.progress.assessed);
             const avg = assessed.length ? assessed.reduce((a, s) => a + (s.progress.mastery ?? 0), 0) / assessed.length : null;
-            const hasDiag = t.subtopics.some(s => QUESTION_KEYS.has(s.key));
+            const hasDiag = t.subtopics.some(hasQuestions);
             return (
               <section key={t.id} className="topic-block">
                 <div className="topic-block__head">
@@ -129,6 +133,7 @@ export default function Subject({ subjects, grades, onGradesChanged }: {
         </div>
       )}
 
+      {aiOpen && <AiTestModal subjects={subjects} subjectId={subject.id} onClose={() => setAiOpen(false)} />}
       {modal && <GradesModal subject={subject} grades={grades} onClose={() => setModal(false)} onChanged={refresh} />}
     </div>
   );

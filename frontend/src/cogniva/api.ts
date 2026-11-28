@@ -6,7 +6,7 @@ export interface Progress {
   mastery: number | null; assessed: boolean; tasks_done: number; correct: number; incorrect: number;
   difficulties: string[]; recommendation: string; last_assessed: string | null;
 }
-export interface SubtopicNode { id: number; name: string; description: string; key: string; progress: Progress }
+export interface SubtopicNode { id: number; name: string; description: string; key: string; has_questions?: boolean; progress: Progress }
 export interface TopicNode { id: number; name: string; subtopics: SubtopicNode[] }
 export interface SubjectTree { id: number; name: string; topics: TopicNode[] }
 

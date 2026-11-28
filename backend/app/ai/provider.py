@@ -34,7 +34,7 @@ class GeminiProvider(AIProvider):
         self.model = model
         self._key = api_key
 
-    def complete(self, system: str, messages: list[dict], max_tokens: int = 1500) -> str:
+    def complete(self, system: str, messages: list[dict], max_tokens: int = 1500, json_mode: bool = False) -> str:
         import httpx
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         body = {
@@ -42,10 +42,11 @@ class GeminiProvider(AIProvider):
             "contents": [{"role": "model" if m["role"] == "assistant" else "user",
                           "parts": [{"text": m["content"]}]} for m in messages],
             # «думающие» модели тратят часть лимита на размышления, поэтому берём запас x4
-            "generationConfig": {"maxOutputTokens": max_tokens * 4},
+            "generationConfig": {"maxOutputTokens": max_tokens * 4,
+                                 **({"responseMimeType": "application/json"} if json_mode else {})},
         }
         try:
-            r = httpx.post(url, headers={"x-goog-api-key": self._key}, json=body, timeout=30.0)
+            r = httpx.post(url, headers={"x-goog-api-key": self._key}, json=body, timeout=90.0 if json_mode else 30.0)
             r.raise_for_status()
             parts = r.json()["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts)

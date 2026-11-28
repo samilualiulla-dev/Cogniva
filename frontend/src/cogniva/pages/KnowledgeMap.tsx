@@ -3,7 +3,7 @@ import { Card, EmptyState, Button, levelColor, masteryLevel } from "../../design
 import type { MasteryLevel } from "../../design/mastery";
 import { Icon } from "../Icon";
 import type { SubjectTree } from "../api";
-import { QUESTION_KEYS } from "../stats";
+import { hasQuestions } from "../stats";
 import "./knowledgeMap.css";
 
 /** Статусы карты. «Освоено» — только при ≥85% и не менее 8 заданий (иначе «Хорошо»). */
@@ -36,15 +36,15 @@ export default function KnowledgeMap({ subjects }: { subjects: SubjectTree[] }) 
               <div className="kmap__nodes">
                 {t.subtopics.map(st => {
                   const lvl = masteryLevel(st.progress.mastery, st.progress.tasks_done);
-                  const ready = QUESTION_KEYS.has(st.key);
+                  const ready = hasQuestions(st);
                   const pct = st.progress.mastery === null ? null : Math.round(st.progress.mastery * 100);
                   return (
                     <button key={st.id} className="kmap__node" style={{ borderColor: levelColor(lvl) }}
-                      disabled={!ready} title={ready ? "Открыть тему" : "Диагностика для этой темы скоро"}
+                      title={ready ? "Открыть тему" : "Откройте тему, чтобы ИИ составил диагностику"}
                       onClick={() => nav(`/topic/${t.id}`)}>
                       <i style={{ background: levelColor(lvl) }} />
                       <span className="kmap__name">{st.name}</span>
-                      <span className="kmap__meta">{ready ? (pct === null ? LEVEL_LABELS.none : `${pct}% · ${LEVEL_LABELS[lvl]}`) : "скоро"}</span>
+                      <span className="kmap__meta">{ready ? (pct === null ? LEVEL_LABELS.none : `${pct}% · ${LEVEL_LABELS[lvl]}`) : "нет теста · можно составить с ИИ"}</span>
                     </button>
                   );
                 })}

@@ -1,5 +1,5 @@
 import type { SubjectTree } from "./api";
-import { QUESTION_KEYS } from "./stats";
+import { hasQuestions } from "./stats";
 
 /** Освоение предмета = среднее по ПРОВЕРЕННЫМ подтемам (непроверенные не считаются и не становятся 0%). */
 export function masterySummary(s: SubjectTree) {
@@ -7,7 +7,7 @@ export function masterySummary(s: SubjectTree) {
   const assessed = subs.filter(x => x.progress.assessed && x.progress.mastery !== null);
   const avg = assessed.length ? assessed.reduce((sum, x) => sum + (x.progress.mastery as number), 0) / assessed.length : null;
   const tasks = assessed.reduce((sum, x) => sum + x.progress.tasks_done, 0);
-  const withDiagnostic = s.topics.filter(t => t.subtopics.some(x => QUESTION_KEYS.has(x.key))).length;
+  const withDiagnostic = s.topics.filter(t => t.subtopics.some(hasQuestions)).length;
   return { total: subs.length, assessed: assessed.length, avg, tasks, withDiagnostic };
 }
 

@@ -43,10 +43,16 @@ def _progress_out(p: SubtopicProgress | None) -> dict:
 
 
 def subject_tree(db: Session, student: Student, subject: Subject) -> dict:
+    from app.diagnostics.ai_questions import GeneratedQuestion
+    from app.diagnostics.question_bank import BY_ID
     prog = {p.subtopic_id: p for p in db.query(SubtopicProgress).filter_by(student_id=student.id)}
+    bank_keys = {q.subtopic_key for q in BY_ID.values()}
+    ai_keys = {(r[0], r[1]) for r in db.query(GeneratedQuestion.topic_id, GeneratedQuestion.subtopic_key)
+               .filter_by(student_id=student.id).distinct()}
     return {"id": subject.id, "name": subject.name, "topics": [
         {"id": t.id, "name": t.name, "subtopics": [
             {"id": st.id, "name": st.name, "description": st.description, "key": st.key,
+             "has_questions": st.key in bank_keys or (t.id, st.key) in ai_keys,
              "progress": _progress_out(prog.get(st.id))} for st in t.subtopics]}
         for t in subject.topics]}
 
