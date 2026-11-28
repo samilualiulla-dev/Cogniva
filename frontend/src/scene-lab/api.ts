@@ -38,6 +38,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
     try {
       const d = await r.json()
       if (typeof d.detail === 'string') detail = d.detail
+      else if (d.detail && typeof d.detail.message === 'string') detail = d.detail.message
       else if (Array.isArray(d.detail) && d.detail[0]?.msg) detail = `Неверные данные: ${d.detail[0].msg}`
     } catch {
       /* тело ответа не JSON */
@@ -65,10 +66,13 @@ export const startLesson = (topicId: number) => request<LessonData>('/api/lesson
 export const sendMessage = (lessonId: number, text: string, intent: string) =>
   request<{ reply: string; mode: string }>(`/api/lessons/${lessonId}/messages`, 'POST', { text, intent })
 
-export const startTest = (topicId: number, kind: 'diagnostic' | 'post_lesson') =>
-  request<TestState>('/api/tests', 'POST', { topic_id: topicId, kind })
-export const submitAnswer = (testId: number, questionId: number, answer: string) =>
-  request<TestState>(`/api/tests/${testId}/answers`, 'POST', { question_id: questionId, answer })
+export const startTest = (topicId: number, kind: 'diagnostic' | 'post_lesson', restart = false) =>
+  request<TestState>('/api/tests', 'POST', { topic_id: topicId, kind, restart })
+export const getActiveTest = (topicId: number, kind: 'diagnostic' | 'post_lesson') =>
+  request<{ active: TestState | null }>(`/api/tests/active?topic_id=${topicId}&kind=${kind}`).then((r) => r.active)
+export const submitAnswer = (testId: number, questionId: number, answer: string, expectedNumber?: number) =>
+  request<TestState>(`/api/tests/${testId}/answers`, 'POST', {
+    question_id: questionId, answer, expected_number: expectedNumber })
 export const finishTest = (testId: number) => request<TestState>(`/api/tests/${testId}/finish`, 'POST', {})
 export const lessonResults = (lessonId: number) => request<Outcome>(`/api/lessons/${lessonId}/results`)
 

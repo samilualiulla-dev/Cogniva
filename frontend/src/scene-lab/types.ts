@@ -58,6 +58,8 @@ export interface TestState {
   status: string
   total: number
   answered: number
+  started_at?: string
+  last_activity?: string
   question: TestQuestionView | null
 }
 

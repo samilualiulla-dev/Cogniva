@@ -41,7 +41,7 @@ def bad(q):
 
 
 def run_test(client, h, topic_id, decide, kind="diagnostic", stop_after=None):
-    state = client.post("/api/tests", json={"topic_id": topic_id, "kind": kind}, headers=h).json()
+    state = client.post("/api/tests", json={"topic_id": topic_id, "kind": kind, "restart": True}, headers=h).json()
     asked, n = [], 0
     while state["question"] and (stop_after is None or n < stop_after):
         q = get_question(bank_id(state["question"]["id"]))

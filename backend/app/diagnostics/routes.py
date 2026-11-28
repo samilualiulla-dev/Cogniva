@@ -1,5 +1,6 @@
 """API диагностики: начать тест -> отвечать на вопросы -> завершить."""
-from typing import Literal
+from datetime import datetime
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,12 +22,14 @@ router = APIRouter(prefix="/api/tests", tags=["diagnostics"])
 class TestStart(BaseModel):
     topic_id: int
     kind: Literal["diagnostic", "post_lesson"] = "diagnostic"
+    restart: bool = False        # True: отменить незавершённую попытку и начать новую
 
 
 class AnswerIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     question_id: int
     answer: str = Field(min_length=1, max_length=2000)
+    expected_number: Optional[int] = None   # защита от устаревшей вкладки: номер вопроса, который видит ученик
 
 
 def _owned_test(db: Session, student: Student, test_id: int) -> DiagnosticTest:
@@ -45,20 +48,65 @@ def _state(db: Session, test: DiagnosticTest) -> dict:
     qs = db.query(TestQuestion).filter_by(test_id=test.id).order_by(TestQuestion.order).all()
     done = {a.question_id for a in db.query(StudentAnswer).filter(StudentAnswer.question_id.in_([q.id for q in qs]))}
     open_q = next((q for q in qs if q.id not in done), None)
-    state = {"test_id": test.id, "kind": test.kind, "status": test.status, "total": test.result["length"],
-             "answered": len(done), "question": _public(open_q) if open_q and test.status == "in_progress" else None}
+    state = {"test_id": test.id, "topic_id": test.topic_id, "kind": test.kind, "status": test.status,
+             "total": test.result["length"], "answered": len(done),
+             "started_at": test.started_at.isoformat(),
+             "last_activity": test.result.get("last_activity") or test.started_at.isoformat(),
+             "question": _public(open_q) if open_q and test.status == "in_progress" else None}
     if test.status == "finished":
         state["result"] = test.result
     return state
 
 
+def _touch(test: DiagnosticTest) -> None:
+    """Время последнего действия хранится внутри result (JSON): схема БД не меняется."""
+    test.result = {**test.result, "last_activity": datetime.utcnow().isoformat()}
+
+
+def _active(db: Session, student: Student, topic_id: int, kind: str) -> Optional[DiagnosticTest]:
+    return (db.query(DiagnosticTest)
+            .filter_by(student_id=student.id, topic_id=topic_id, kind=kind, status="in_progress")
+            .order_by(DiagnosticTest.id.desc()).first())
+
+
+@router.get("/active")
+def active_test(topic_id: int, kind: Literal["diagnostic", "post_lesson"] = "diagnostic",
+                student: Student = Depends(current_student), db: Session = Depends(get_db)):
+    """Незавершённая попытка по теме или {"active": null}."""
+    owned_topic(db, student, topic_id)
+    t = _active(db, student, topic_id, kind)
+    return {"active": _state(db, t) if t else None}
+
+
+@router.get("/history")
+def history(topic_id: Optional[int] = None, student: Student = Depends(current_student),
+            db: Session = Depends(get_db)):
+    """Завершённые попытки (новые сверху). Отменённые и незавершённые в историю не попадают."""
+    q = db.query(DiagnosticTest).filter_by(student_id=student.id, status="finished")
+    if topic_id is not None:
+        q = q.filter_by(topic_id=topic_id)
+    return [{"test_id": t.id, "topic_id": t.topic_id, "kind": t.kind,
+             "finished_at": t.finished_at.isoformat() if t.finished_at else None,
+             "score": t.result.get("score"), "answered": t.result.get("answered"),
+             "total": t.result.get("length"), "incomplete": t.result.get("incomplete", False),
+             "weak_subtopics": t.result.get("weak_subtopics", [])}
+            for t in q.order_by(DiagnosticTest.id.desc()).limit(50)]
+
+
 @router.post("", status_code=201)
 def start_test(data: TestStart, student: Student = Depends(current_student), db: Session = Depends(get_db)):
     topic = owned_topic(db, student, data.topic_id)
+    old = _active(db, student, topic.id, data.kind)
+    if old and not data.restart:        # новую попытку автоматически не начинаем
+        raise HTTPException(409, {"code": "unfinished_exists",
+                                  "message": "Есть незавершённая попытка", "attempt": _state(db, old)})
     try:
         test = create_test(db, student, topic, data.kind)
     except NoQuestionsError:
         raise HTTPException(422, "Для этой темы пока нет диагностических вопросов")
+    if old:                             # старую помечаем отменённой, ответы остаются в ней и не смешиваются
+        old.status = "abandoned"
+        old.finished_at = datetime.utcnow()
     db.commit()
     return _state(db, test)
 
@@ -72,8 +120,15 @@ def get_test(test_id: int, student: Student = Depends(current_student), db: Sess
 def submit_answer(test_id: int, data: AnswerIn, student: Student = Depends(current_student),
                   db: Session = Depends(get_db)):
     test = _owned_test(db, student, test_id)
+    if test.status == "abandoned":
+        raise HTTPException(409, "Эта попытка отменена: начата новая")
     if test.status != "in_progress":
         raise HTTPException(409, "Тест уже завершён")
+    if data.expected_number is not None:
+        n_done = db.query(StudentAnswer).join(TestQuestion, TestQuestion.id == StudentAnswer.question_id) \
+            .filter(TestQuestion.test_id == test.id).count()
+        if data.expected_number != n_done + 1:
+            raise HTTPException(409, "Состояние теста изменилось в другой вкладке. Обновите страницу")
     tq = db.get(TestQuestion, data.question_id)
     if not tq or tq.test_id != test.id:
         raise HTTPException(404, "Вопрос не найден")
@@ -94,6 +149,7 @@ def submit_answer(test_id: int, data: AnswerIn, student: Student = Depends(curre
     db.add(row)
     db.flush()
     add_next_question(db, student, test, db.get(Topic, test.topic_id))
+    _touch(test)
     db.commit()
     return _state(db, test)
 

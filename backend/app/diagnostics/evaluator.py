@@ -1,4 +1,4 @@
-А"""Завершение теста: подсчёт, определение ошибок, обновление профиля ученика."""
+"""Завершение теста: подсчёт, определение ошибок, обновление профиля ученика."""
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -75,7 +75,7 @@ def finish_test(db: Session, student: Student, test: DiagnosticTest) -> dict:
                           "misconceptions": mis})
     subtopics.sort(key=lambda s: s["mastery_after"])
     weak = [s for s in subtopics if s["accuracy"] < WEAK_BELOW or s["mastery_after"] < WEAK_BELOW]
-        correct_total = sum(s["correct"] for s in subtopics)
+    correct_total = sum(s["correct"] for s in subtopics)
     score = round(correct_total / len(answered), 3)
     incomplete = len(answered) < test.result["length"]
     result = {"length": test.result["length"], "answered": len(answered), "incomplete": incomplete,

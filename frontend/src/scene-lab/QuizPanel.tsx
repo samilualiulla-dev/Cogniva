@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { finishTest, startTest, submitAnswer } from './api'
+import { useEffect, useState } from 'react'
+import { finishTest, getActiveTest, startTest, submitAnswer } from './api'
 import { btn, btnGray, card, inp, muted } from './theme'
 import type { TestState } from './types'
 
@@ -14,6 +14,18 @@ export default function QuizPanel({ topicId, kind, onDone }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [finished, setFinished] = useState(false)
+  // незавершённая попытка с сервера: null — нет, undefined — ещё проверяем
+  const [saved, setSaved] = useState<TestState | null | undefined>(undefined)
+  const [confirmRestart, setConfirmRestart] = useState(false)
+
+  // при открытии спрашиваем сервер, нет ли начатой и не законченной попытки
+  useEffect(() => {
+    let alive = true
+    getActiveTest(topicId, kind)
+      .then((a) => alive && setSaved(a))
+      .catch(() => alive && setSaved(null))
+    return () => { alive = false }
+  }, [topicId, kind])
 
   async function run(f: () => Promise<void>) {
     try {
@@ -32,15 +44,29 @@ export default function QuizPanel({ topicId, kind, onDone }: {
     setFinished(true)
   }
 
-  const start = () => run(async () => setSt(await startTest(topicId, kind)))
+  const start = (restart = false) =>
+    run(async () => {
+      setSt(await startTest(topicId, kind, restart))
+      setConfirmRestart(false)
+    })
+
+  // ответы уже на сервере: просто открываем сохранённую попытку с того же места
+  const resume = () => saved && setSt(saved)
 
   const send = () =>
     run(async () => {
       if (!st?.question || !value.trim()) return
-      const next = await submitAnswer(st.test_id, st.question.id, value)
-      setValue('')
-      setSt(next)
-      if (!next.question) await finish(next.test_id)
+      try {
+        const next = await submitAnswer(st.test_id, st.question.id, value, st.answered + 1)
+        setValue('')
+        setSt(next)
+        if (!next.question) await finish(next.test_id)
+      } catch (e) {
+        // вкладка устарела (тест изменён в другой вкладке): подтягиваем актуальное состояние
+        const fresh = await getActiveTest(topicId, kind).catch(() => null)
+        if (fresh) setSt(fresh)
+        throw e
+      }
     })
 
   const title = kind === 'diagnostic' ? 'Диагностика перед уроком' : 'Итоговый тест после урока'
@@ -55,12 +81,48 @@ export default function QuizPanel({ topicId, kind, onDone }: {
       </div>
     )
   }
+  if (!st && saved === undefined) {
+    return <div style={box}><p style={muted}>Загрузка…</p></div>
+  }
+  if (!st && saved) {
+    const when = saved.last_activity ? new Date(saved.last_activity + 'Z').toLocaleString('ru-RU') : ''
+    return (
+      <div style={box}>
+        <h3 style={{ margin: '0 0 6px' }}>
+          {kind === 'diagnostic' ? 'У вас есть незавершённая диагностика' : 'У вас есть незавершённый тест'}
+        </h3>
+        {!confirmRestart ? (
+          <>
+            <p style={{ ...muted, margin: '0 0 12px' }}>
+              Вы остановились на вопросе {Math.min(saved.answered + 1, saved.total)} из {saved.total}.
+              Ваши предыдущие ответы сохранены{when ? ` (последнее действие: ${when})` : ''}.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={btn} onClick={resume}>Продолжить тест</button>
+              <button style={btnGray} onClick={() => setConfirmRestart(true)}>Начать заново</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={{ ...muted, margin: '0 0 12px' }}>
+              Начать новую попытку? Текущий незавершённый прогресс будет сброшен. Завершённые результаты останутся в истории.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button style={btn} onClick={() => start(true)} disabled={busy}>Да, начать заново</button>
+              <button style={btnGray} onClick={() => setConfirmRestart(false)} disabled={busy}>Отмена</button>
+            </div>
+          </>
+        )}
+        {error && <p style={{ color: '#dc2626' }}>{error}</p>}
+      </div>
+    )
+  }
   if (!st) {
     return (
       <div style={box}>
         <h3 style={{ margin: '0 0 6px' }}>{title}</h3>
-        <p style={{ ...muted, margin: '0 0 12px' }}>Несколько вопросов по теме. Ответы проверяются программой.</p>
-        <button style={btn} onClick={start} disabled={busy}>Начать</button>
+        <p style={{ ...muted, margin: '0 0 12px' }}>Несколько вопросов по теме. Ответы проверяются программой и сохраняются автоматически.</p>
+        <button style={btn} onClick={() => start()} disabled={busy}>Начать</button>
         {error && <p style={{ color: '#dc2626' }}>{error}</p>}
       </div>
     )
