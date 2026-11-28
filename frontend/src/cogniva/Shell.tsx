@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 const NAV = [
   { to: "/", label: "Главная", icon: "home", end: true },
   { to: "/learn", label: "Учёба", icon: "learn", end: false },
+  { to: "/map", label: "Карта", icon: "learn", end: false },
   { to: "/ai", label: "ИИ", icon: "chat", end: false },
   { to: "/profile", label: "Профиль", icon: "user", end: false },
 ] as const;

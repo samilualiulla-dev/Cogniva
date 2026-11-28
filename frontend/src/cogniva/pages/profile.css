@@ -49,3 +49,37 @@
 .pf-field input:focus, .pf-field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pf-fieldrow { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-2); align-items: end; }
 .pf-error { color: var(--danger); font-size: var(--fs-sm); margin: 0 0 var(--space-3); }
+/* ---------- Динамика успеваемости ---------- */
+.pf-dyn-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-2); }
+.pf-dyn-subject { min-width: 200px; }
+.pf-dyn-caption { margin: 0 0 var(--space-3); }
+.pf-dyn-kinds { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.pf-chip {
+  font: inherit; font-size: var(--fs-sm); color: var(--text); cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.pf-chip:hover { border-color: var(--accent); }
+.pf-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--bg-elev); color: var(--accent); font-weight: 600; }
+.pf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-4); }
+.pf-stats > div { background: var(--surface-2); border-radius: var(--r-md); padding: var(--space-3); }
+.pf-stats dt { font-size: var(--fs-xs); color: var(--text-muted); }
+.pf-stats dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
+.pf-h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-md, 1rem); }
+.pf-hist { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.pf-hist-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px;
+}
+.pf-hist-row__right { display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; }
+.pf-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.pf-tip {
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: var(--fs-sm); line-height: 1.5;
+}
+@media (max-width: 560px) {
+  .pf-hist-row { flex-direction: column; align-items: flex-start; }
+  .pf-hist-row__right { white-space: normal; flex-wrap: wrap; }
+  .pf-dyn-controls { flex-direction: column; align-items: stretch; }
+}
+.pf-dyn-controls .cg-tabs { overflow-x: auto; max-width: 100%; }

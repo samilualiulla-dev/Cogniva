@@ -117,3 +117,11 @@ def test_attempts_are_private(client, register):
     other = register("mallory")
     assert client.get("/api/tests/active", params={"topic_id": topic}, headers=other).status_code == 404
     assert client.get("/api/tests/history", headers=other).json() == []
+
+
+def test_unfinished_list(client, auth):
+    assert client.get("/api/tests/unfinished", headers=auth).json() == []
+    tid = client.get("/api/subjects", headers=auth).json()[0]["topics"][0]["id"]
+    client.post("/api/tests", json={"topic_id": tid}, headers=auth)
+    lst = client.get("/api/tests/unfinished", headers=auth).json()
+    assert len(lst) == 1 and lst[0]["topic_id"] == tid and lst[0]["answered"] == 0 and lst[0]["topic_name"]

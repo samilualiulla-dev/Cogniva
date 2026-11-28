@@ -7,9 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.academics import grades, progress, subjects
+from app.academics import dynamics, grades, progress, subjects
 from app.database import models  # noqa: F401  (регистрирует таблицы)
 from app.database.connection import Base, SessionLocal, engine
+from app.database.migrate import ensure_columns
 from app.diagnostics import routes as diagnostics_routes
 from app.students import routes as student_routes
 from app.ai import routes as ai_routes
@@ -26,6 +27,7 @@ DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    ensure_columns()          # старая база получает новые колонки оценок, данные сохраняются
     if os.getenv("SEED_DEMO") == "1":
         # На бесплатном хостинге база пуста после перезапуска: создаём демо-ученика alex (если его нет)
         with SessionLocal() as db:
@@ -40,7 +42,7 @@ app.add_middleware(
                    "http://localhost:5174", "http://127.0.0.1:5174"],
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
 )
-for r in (student_routes.router, subjects.router, grades.router, progress.router,
+for r in (student_routes.router, subjects.router, grades.router, dynamics.router, progress.router,
           diagnostics_routes.router, ai_routes.router, chat_routes.router, scenes_routes.router):
     app.include_router(r)
 app.include_router(flow_router)

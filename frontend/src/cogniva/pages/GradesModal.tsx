@@ -12,15 +12,18 @@ import { formatShortDate, parseApiDate } from "../stats";
 const num = (v: string) => Number(v.trim().replace(",", "."));
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const TABS: GradeKind[] = ["sor", "soch", "other"];
+const TABS: GradeKind[] = ["sor", "soch", "control", "selfwork", "other"];
+const REQUIRES_SUBTOPIC: GradeKind[] = ["sor", "soch"];    // как на сервере: у остальных подтема необязательна
+const todayStr = () => new Date().toLocaleDateString("sv-SE");   // ГГГГ-ММ-ДД по местному времени
 const NEW = "__new__";          // значение в списках: «создать свою»
 const MAX_NAME = 100;
 
 interface Form {
   subtopicId: string; score: string; max: string; title: string;
-  topicId: string; newTopic: string; newSub: string;
+  topicId: string; newTopic: string; newSub: string; date: string; comment: string;
 }
-const emptyForm: Form = { subtopicId: "", score: "", max: "10", title: "", topicId: "", newTopic: "", newSub: "" };
+const emptyForm: Form = { subtopicId: "", score: "", max: "10", title: "", topicId: "", newTopic: "", newSub: "",
+                          date: "", comment: "" };
 
 export default function GradesModal({ subject, grades, onClose, onChanged }: {
   subject: SubjectTree; grades: Grade[]; onClose: () => void; onChanged: () => Promise<void>;
@@ -45,11 +48,12 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
 
   function openNew() {
     const firstTopic = subject.topics[0];
-    setForm({ ...emptyForm, topicId: firstTopic ? String(firstTopic.id) : NEW });
+    setForm({ ...emptyForm, date: todayStr(), topicId: firstTopic ? String(firstTopic.id) : NEW });
     setError(""); setEditing("new");
   }
   function openEdit(g: Grade) {
-    setForm({ ...emptyForm, subtopicId: g.subtopic_id ? String(g.subtopic_id) : "", score: fmt(g.score), max: fmt(g.max_score), title: g.title });
+    setForm({ ...emptyForm, subtopicId: g.subtopic_id ? String(g.subtopic_id) : "", score: fmt(g.score), max: fmt(g.max_score), title: g.title,
+      date: g.date.slice(0, 10), comment: g.comment });
     setError(""); setEditing(g);
   }
   function validate(): string {
@@ -57,6 +61,8 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
     if (form.score.trim() === "" || Number.isNaN(s)) return "Введите набранные баллы";
     if (form.max.trim() === "" || Number.isNaN(m) || m <= 0) return "Максимум должен быть больше нуля";
     if (s < 0 || s > m) return "Баллы должны быть от 0 до максимума";
+    if (!form.date) return "Укажите дату получения оценки";
+    if (form.date > todayStr()) return "Дата оценки не может быть в будущем";
     if (editing === "new") {
       if (form.subtopicId === NEW) {
         if (!form.newSub.trim()) return "Напишите название своей подтемы";
@@ -65,7 +71,7 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
           if (!form.newTopic.trim()) return "Напишите название темы";
           if (form.newTopic.trim().length > MAX_NAME) return `Название темы не длиннее ${MAX_NAME} символов`;
         }
-      } else if (tab !== "other" && !form.subtopicId) {
+      } else if (REQUIRES_SUBTOPIC.includes(tab) && !form.subtopicId) {
         return "Выберите подтему";
       }
     }
@@ -115,9 +121,13 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
         await gradesApi.add({
           subject_id: subject.id, subtopic_id: sid, kind: tab, score, max_score: max,
           title: form.title.trim() || ownName || subName(sid) || KIND_LABEL[tab],
+          date: form.date, comment: form.comment.trim(),
         });
       } else if (editingGrade) {
-        await gradesApi.update(editingGrade.id, { score, max_score: max, title: form.title.trim() || editingGrade.title });
+        await gradesApi.update(editingGrade.id, {
+          score, max_score: max, title: form.title.trim() || editingGrade.title,
+          date: form.date, comment: form.comment.trim(),
+        });
       }
       await onChanged();
       setEditing(null);
@@ -159,7 +169,7 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
 
       {list.length === 0 ? (
         <EmptyState icon="📝" title={`${KIND_LABEL[tab]}: оценок пока нет`}
-                    description={tab === "other" ? "Здесь можно хранить прочие оценки." : "Добавьте подтему и набранные баллы."} />
+                    description={REQUIRES_SUBTOPIC.includes(tab) ? "Добавьте подтему и набранные баллы." : "Добавьте набранные баллы и дату."} />
       ) : (
         <div className="pf-rows">
           {list.map(g => (
@@ -180,10 +190,10 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
         <div className="pf-form">
           <strong>{editing === "new" ? `Новая оценка: ${KIND_LABEL[tab]}` : "Изменить оценку"}</strong>
           <label className="pf-field">
-            {tab === "other" ? "Подтема (необязательно)" : "Подтема, по которой был " + KIND_LABEL[tab]}
+            {REQUIRES_SUBTOPIC.includes(tab) ? "Подтема, по которой был " + KIND_LABEL[tab] : "Подтема (необязательно)"}
             <select value={form.subtopicId} disabled={editing !== "new"}
                     onChange={e => setForm({ ...form, subtopicId: e.target.value })}>
-              <option value="">{tab === "other" ? "Без подтемы" : "Выберите подтему…"}</option>
+              <option value="">{REQUIRES_SUBTOPIC.includes(tab) ? "Выберите подтему…" : "Без подтемы"}</option>
               {editing === "new" && <option value={NEW}>+ Своя подтема…</option>}
               {subtopics.map(t => (
                 <optgroup key={t.topic} label={t.topic}>
@@ -226,9 +236,18 @@ export default function GradesModal({ subject, grades, onClose, onChanged }: {
               <input inputMode="decimal" value={form.max} onChange={e => setForm({ ...form, max: e.target.value })} />
             </label>
           </div>
+          <label className="pf-field">Дата получения оценки
+            <input type="date" max={todayStr()} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+          </label>
           <label className="pf-field">Название (необязательно)
             <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
           </label>
+          <label className="pf-field">Комментарий (необязательно)
+            <input maxLength={1000} value={form.comment} onChange={e => setForm({ ...form, comment: e.target.value })} />
+          </label>
+          <p className="cg-muted" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>
+            Процент = набранные баллы / максимум * 100. Например, 8 из 10 это 80%.
+          </p>
           {error && <p className="pf-error" role="alert">{error}</p>}
           <div className="cg-row">
             <Button variant="gradient" loading={busy} onClick={() => void save()}>Сохранить</Button>

@@ -60,6 +60,8 @@ class GradeRecord(Base):
     kind: Mapped[str] = mapped_column(String(10), default="other", server_default="other")
     title: Mapped[str] = mapped_column(String(200), default="")
     date: Mapped[datetime] = mapped_column(DateTime, default=now)
+    comment: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source: Mapped[str] = mapped_column(String(20), default="manual", server_default="manual")  # manual | import
 
 
 class SubtopicProgress(Base):

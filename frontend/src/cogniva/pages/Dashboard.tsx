@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Badge, Button, Card, EmptyState, MasteryBadge, ProgressBar, ProgressRing, masteryLevel,
@@ -7,6 +8,7 @@ import { buildSummary, firstName } from "../../welcome/greeting";
 import type { Overview } from "../../welcome/types";
 import type { SubjectTree } from "../api";
 import { useAuth } from "../auth";
+import { getUnfinished, type UnfinishedAttempt } from "../unfinished";
 import {
   QUESTION_KEYS, Row, buildTimeline, computeStats, flattenSubjects, formatShortDate, pickRecommendation, plural,
 } from "../stats";
@@ -20,6 +22,8 @@ export default function Dashboard({ overview, subjects }: { overview: Overview; 
   const reco = pickRecommendation(rows);
   const timeline = buildTimeline(rows, overview);
   const isNew = summary.kind === "new";
+  const [unfinished, setUnfinished] = useState<UnfinishedAttempt[]>([]);
+  useEffect(() => { getUnfinished().then(setUnfinished).catch(() => setUnfinished([])); }, []);
   const learn = (row: Row) => navigate(`/learn?topic=${row.topicId}&subtopic=${row.id}`);
 
   return (
@@ -70,6 +74,16 @@ export default function Dashboard({ overview, subjects }: { overview: Overview; 
 
       <div className="dash__cols">
         <div style={{ display: "grid", gap: "var(--space-5)" }}>
+          {unfinished.length > 0 && (
+            <Card title="Продолжить диагностику">
+              {unfinished.slice(0, 3).map(u => (
+                <div className="sub-row" key={u.test_id}>
+                  <span>{u.topic_name} · отвечено {u.answered} из {u.total}</span>
+                  <Button size="sm" variant="secondary" onClick={() => navigate(`/learn?topic=${u.topic_id}`)}>Продолжить</Button>
+                </div>
+              ))}
+            </Card>
+          )}
           {reco ? (
             <Card className="hero-card">
               <div className="hero-card__meta">

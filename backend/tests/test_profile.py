@@ -8,7 +8,7 @@ from app.seed import seed_demo
 
 
 def build_physics(client, auth):
-    sid = client.post("/api/subjects", json={"name": "Физика"}, headers=auth).json()["id"]
+    sid = client.post("/api/subjects", json={"name": "Тестовая физика"}, headers=auth).json()["id"]
     tree = client.post(f"/api/subjects/{sid}/topics", json={"name": "Кинематика"}, headers=auth).json()
     tid = tree["topics"][0]["id"]
     sub = client.post(f"/api/topics/{tid}/subtopics", headers=auth, json={
@@ -44,8 +44,9 @@ def test_password_is_hashed(client, auth, db):
 def test_hierarchy(client, auth):
     sid, tid, sub_id = build_physics(client, auth)
     tree = client.get("/api/subjects", headers=auth).json()
-    st = tree[0]["topics"][0]["subtopics"][0]
-    assert tree[0]["name"] == "Физика" and st["name"] == "Движение под углом"
+    mine = next(x for x in tree if x["name"] == "Тестовая физика")
+    st = mine["topics"][0]["subtopics"][0]
+    assert st["name"] == "Движение под углом"
     assert st["description"] == "Влияние угла и скорости" and st["key"] == f"custom_{sub_id}"
     assert st["progress"]["assessed"] is False and st["progress"]["mastery"] is None  # ещё нет данных
 
@@ -77,7 +78,7 @@ def test_grades_crud_and_validation(client, auth):
 
 def test_subtopic_must_match_subject(client, auth):
     _, _, sub_id = build_physics(client, auth)
-    other = client.post("/api/subjects", json={"name": "Химия"}, headers=auth).json()["id"]
+    other = client.post("/api/subjects", json={"name": "Другой предмет"}, headers=auth).json()["id"]
     assert client.post("/api/grades", headers=auth, json={"subject_id": other, "subtopic_id": sub_id,
                                                          "score": 5}).status_code == 422
 
@@ -96,7 +97,7 @@ def test_students_cannot_see_each_other(client, register):
     a, b = register("alice"), register("bob")
     sid, tid, sub_id = build_physics(client, a)
     gid = client.post("/api/grades", headers=a, json={"subject_id": sid, "score": 7}).json()["id"]
-    assert client.get("/api/subjects", headers=b).json() == []
+    assert "Тестовая физика" not in [x["name"] for x in client.get("/api/subjects", headers=b).json()]
     assert client.get("/api/grades", headers=b).json() == []
     assert client.post(f"/api/subjects/{sid}/topics", json={"name": "X"}, headers=b).status_code == 404
     assert client.post(f"/api/topics/{tid}/subtopics", json={"name": "X"}, headers=b).status_code == 404
@@ -145,7 +146,7 @@ def test_overview_and_demo_seed(client, db):
         "username": "alex", "password": "demo12345"}).json()["access_token"]}
     o = client.get("/api/profile/overview", headers=h).json()
     assert o["student"]["display_name"] == "Алекс"
-    assert [s["name"] for s in o["subjects"]] == ["Физика", "Математика"]
+    assert [s["name"] for s in o["subjects"]][:2] == ["Физика", "Математика"]
     assert o["needs_attention"][0]["name"] == "Ускорение" and o["needs_attention"][0]["mastery"] == 0.4
     assert o["strongest"][0]["name"] == "Векторы"
     physics = o["subjects"][0]

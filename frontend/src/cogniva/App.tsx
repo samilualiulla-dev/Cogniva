@@ -10,6 +10,7 @@ import Chat from "./pages/Chat";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Learn from "./pages/Learn";
+import KnowledgeMap from "./pages/KnowledgeMap";
 import Profile from "./pages/Profile";
 import "./app.css";
 
@@ -41,6 +42,7 @@ function Authed() {
         <Route path="/" element={<Dashboard overview={state.overview} subjects={state.subjects} />} />
         <Route path="/profile" element={<Profile overview={state.overview} subjects={state.subjects} />} />
         <Route path="/learn" element={<Learn />} />
+        <Route path="/map" element={<KnowledgeMap subjects={state.subjects} />} />
         <Route path="/ai" element={<Chat />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

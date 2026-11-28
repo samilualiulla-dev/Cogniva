@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Badge, Card, EmptyState, MasteryBadge, ProgressBar, ProgressRing, masteryLevel } from "../../design";
 import { confidenceLabel } from "../../design/mastery";
 import type { Overview } from "../../welcome/types";
@@ -10,7 +9,7 @@ import { useData } from "../data";
 import { subjectGrades } from "../gradeStats";
 import { gradesApi } from "../gradesApi";
 import type { Grade } from "../gradesApi";
-import { formatShortDate, parseApiDate, plural } from "../stats";
+import GradeDynamics from "./GradeDynamics";
 import GradesModal from "./GradesModal";
 import "./profile.css";
 
@@ -48,7 +47,6 @@ export default function Profile({ subjects }: { overview: Overview; subjects: Su
   const closeModal = useCallback(() => setActiveId(null), []);
 
   const active = subjects.find(s => s.id === activeId) ?? null;
-  const history = grades.map(g => ({ label: formatShortDate(parseApiDate(g.date)), percent: Math.round(g.percent) }));
 
   return (
     <div className="pf">
@@ -66,7 +64,7 @@ export default function Profile({ subjects }: { overview: Overview; subjects: Su
       <section>
         <h2 className="pf-h2">Предметы</h2>
         <p className="pf-note">
-          Процент по оценкам считается из ваших СОР и СОЧ: сумма набранных баллов к сумме максимумов.
+          Процент по оценкам считается из ваших оценочных работ (СОР, СОЧ, контрольные, самостоятельные): сумма набранных баллов к сумме максимумов.
           Освоение считает система по вашим ответам в тестах. Эти числа могут различаться, и это нормально.
           Нажмите на предмет, чтобы открыть и добавить оценки.
         </p>
@@ -108,28 +106,7 @@ export default function Profile({ subjects }: { overview: Overview; subjects: Su
       </section>
 
       <section>
-        <Card title="Динамика оценок">
-          {history.length === 0 ? (
-            <EmptyState icon="📈" title="Оценок пока нет" description="Добавьте СОР или СОЧ в любом предмете, и здесь появится график." />
-          ) : (
-            <>
-              <p className="pf-note">
-                {history.length} {plural(history.length, ["оценка", "оценки", "оценок"])}, в процентах от максимума
-              </p>
-              <div className="pf-chart">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={history}>
-                    <CartesianGrid stroke="var(--border)" />
-                    <XAxis dataKey="label" stroke="var(--text-faint)" />
-                    <YAxis domain={[0, 100]} stroke="var(--text-faint)" />
-                    <Tooltip contentStyle={{ background: "var(--bg-elev)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                    <Line type="monotone" dataKey="percent" name="Оценка, %" stroke="var(--accent)" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </>
-          )}
-        </Card>
+        <GradeDynamics subjects={subjects} grades={grades} onAdd={setActiveId} />
       </section>
 
       <section>

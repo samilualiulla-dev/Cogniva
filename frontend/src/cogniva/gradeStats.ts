@@ -3,6 +3,8 @@ import type { Grade, GradeKind } from "./gradesApi";
 export const KIND_LABEL: Record<GradeKind, string> = {
   sor: "СОР",
   soch: "СОЧ",
+  control: "Контрольная",
+  selfwork: "Самостоятельная",
   other: "Другое",
 };
 
@@ -31,7 +33,8 @@ export interface SubjectGradeStats {
   count: number;
 }
 
-/** Итоги по одному предмету. Общий процент считается по СОР и СОЧ, "Другое" в него не входит. */
+/** Итоги по одному предмету. Общий процент считается по оценочным работам (СОР, СОЧ, контрольные,
+ * самостоятельные), "Другое" в него не входит. */
 export function subjectGrades(grades: Grade[], subjectId: number): SubjectGradeStats {
   const mine = grades.filter(g => g.subject_id === subjectId && g.kind !== "other");
   return {

@@ -1,0 +1,12 @@
+.kmap { display: grid; gap: var(--space-4, 16px); }
+.kmap__legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .85rem; color: var(--text-muted, #94A3B8); }
+.kmap__legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.kmap__topic h4 { margin: 8px 0; }
+.kmap__nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.kmap__node { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid;
+  background: transparent; color: inherit; cursor: pointer; font: inherit; position: relative; }
+.kmap__node:disabled { opacity: .55; cursor: not-allowed; }
+.kmap__node:not(:disabled):hover { transform: translateY(-1px); }
+.kmap__node i { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; }
+.kmap__name { font-weight: 600; padding-right: 18px; }
+.kmap__meta { font-size: .8rem; color: var(--text-muted, #94A3B8); }

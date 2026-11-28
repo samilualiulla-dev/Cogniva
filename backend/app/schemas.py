@@ -1,6 +1,10 @@
 """Что приходит в API и что уходит из него (проверка данных через Pydantic)."""
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from datetime import date as Date, timedelta
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Literal
+
+# sor — СОР, soch — СОЧ, control — контрольная, selfwork — самостоятельная, other — прочее
+GradeKind = Literal["sor", "soch", "control", "selfwork", "other"]
 
 
 class _Base(BaseModel):
@@ -49,7 +53,16 @@ class GradeIn(_Base):
     score: float = Field(ge=0)
     max_score: float = Field(default=10, gt=0)
     title: str = Field(default="", max_length=200)
-    kind: Literal["sor", "soch", "other"] = "other"
+    kind: GradeKind = "other"
+    date: Date | None = None                 # когда получена оценка; не указана = сегодня
+    comment: str = Field(default="", max_length=1000)
+
+    @field_validator("date")
+    @classmethod
+    def _not_in_future(cls, v):
+        if v is not None and v > Date.today() + timedelta(days=1):   # +1 день: запас на часовые пояса
+            raise ValueError("Дата оценки не может быть в будущем")
+        return v
 
     @model_validator(mode="after")
     def _score_not_above_max(self):
@@ -62,4 +75,13 @@ class GradePatch(_Base):
     score: float | None = Field(default=None, ge=0)
     max_score: float | None = Field(default=None, gt=0)
     title: str | None = Field(default=None, max_length=200)
-    kind: Literal["sor", "soch", "other"] | None = None
+    kind: GradeKind | None = None
+    date: Date | None = None
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("date")
+    @classmethod
+    def _not_in_future(cls, v):
+        if v is not None and v > Date.today() + timedelta(days=1):
+            raise ValueError("Дата оценки не может быть в будущем")
+        return v

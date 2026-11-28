@@ -78,6 +78,21 @@ def active_test(topic_id: int, kind: Literal["diagnostic", "post_lesson"] = "dia
     return {"active": _state(db, t) if t else None}
 
 
+@router.get("/unfinished")
+def unfinished_tests(student: Student = Depends(current_student), db: Session = Depends(get_db)):
+    """Все незавершённые попытки ученика (для блока «Продолжить» на главной). Новые сверху."""
+    rows = (db.query(DiagnosticTest, Topic)
+            .join(Topic, Topic.id == DiagnosticTest.topic_id)
+            .filter(DiagnosticTest.student_id == student.id, DiagnosticTest.status == "in_progress")
+            .order_by(DiagnosticTest.id.desc()).limit(10).all())
+    out = []
+    for t, topic in rows:
+        st = _state(db, t)
+        out.append({"test_id": t.id, "topic_id": topic.id, "topic_name": topic.name, "kind": t.kind,
+                    "answered": st["answered"], "total": st["total"], "last_activity": st["last_activity"]})
+    return out
+
+
 @router.get("/history")
 def history(topic_id: Optional[int] = None, student: Student = Depends(current_student),
             db: Session = Depends(get_db)):
